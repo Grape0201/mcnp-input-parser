@@ -1,99 +1,100 @@
-# アーキテクチャ・モジュール構成ドキュメント (`mcnp-input-parser`)
+# Architecture & Module Structure (`mcnp-input-parser`)
 
-本ドキュメントは、`mcnp-input-parser` クレートの全体設計と、`src/` 配下の各ファイルの責務・主要な型・関数をまとめたリファレンスです。
+This document provides an overview of the `mcnp-input-parser` crate design, the responsibilities of each file under `src/`, and the key public types and functions.
 
-関連ドキュメント:
-- [VALIDATION_ERRORS.md](./VALIDATION_ERRORS.md) — 検出可能な構文・セマンティックエラー／警告コード一覧
+Related documentation:
+- [SUPPORTED_CARDS.md](./SUPPORTED_CARDS.md) — List of supported MCNP syntax, Block 1–3 cards, and parameters
+- [VALIDATION_ERRORS.md](./VALIDATION_ERRORS.md) — Reference of detectable syntax and semantic error/warning codes
 
 ---
 
-## 1. 全体処理パイプライン
+## 1. Processing Pipeline
 
-MCNP 入力テキストは、前処理から構文解析・検証・解析・LSP/CLI 出力まで、次の単方向データフローで処理されます。
+MCNP input text is processed from preprocessing through parsing, validation, analysis, and LSP/CLI output via the following unidirectional data flow:
 
 ```text
-MCNP入力テキスト (&str)
+MCNP input text (&str)
   │
   ▼  preprocess.rs
-PreprocessedInput (message / title / cell_cards / surface_cards / data_cards / 空行情報)
+PreprocessedInput (message / title / cell_cards / surface_cards / data_cards / blank line info)
   │
   ▼  parser/*  (+ lexer.rs, shortcut.rs)
-McnpInput (AST: ast.rs) + CardLineSpans (行番号マップ: parse.rs)
+McnpInput (AST: ast.rs) + CardLineSpans (line number map: parse.rs)
   │
-  ├─▶ validate/*   ──▶ Vec<ValidationError> (セマンティック検証・クロスリファレンス)
+  ├─▶ validate/*   ──▶ Vec<ValidationError> (semantic validation & cross-references)
   │
   └─▶ analysis/*   ──▶ ValidationReport / SymbolsReport / InspectReport / ResolvedCursorTarget
          │
-         ├─▶ main.rs        (CLI: --validate, --symbols, --inspect, --template, --lsp 等)
-         └─▶ lsp.rs         (LSPサーバ: diagnostics, hover, goto-definition, references, symbols, completion)
+         ├─▶ main.rs        (CLI: --validate, --symbols, --inspect, --template, --lsp, etc.)
+         └─▶ lsp.rs         (LSP server: diagnostics, hover, goto-definition, references, symbols, completion)
 ```
 
 ---
 
-## 2. コア・共通基盤 (`src/*.rs`)
+## 2. Core & Shared Infrastructure (`src/*.rs`)
 
-| ファイル | 役割 | 主な公開型・関数 |
+| File | Role | Key Public Types & Functions |
 | :--- | :--- | :--- |
-| [`src/parse.rs`](../src/parse.rs) | 構文解析のオーケストレータ。前処理と Block 1〜3 パーサを結合し、厳密パースおよび損失許容（lossy）パースを提供。 | `ParseError`, `CardLineSpans`, `LossyParseResult`, `parse_mcnp_input`, `parse_mcnp_input_lossy` |
-| [`src/ast.rs`](../src/ast.rs) | MCNP 入力全体および Block 1〜3 の各カードを表す AST 型定義（`Serialize` / `Deserialize` 対応）。 | `McnpInput`, `Entry`, `Particle`, `CellCard`, `CellDefinition`, `GeometryExpr`, `CellParam`, `SurfaceCard`, `SurfaceKind`, `BoundaryCondition`, `SdefParam`, `SiCard`, `SpSbCard`, `DsCard`, `DoseCard`, `FmCard`, `FmeshCard`, `DataCard` |
-| [`src/preprocess.rs`](../src/preprocess.rs) | 行指向前処理。空行による 3 ブロック分割、`c` コメント行・`$` インラインコメント除去、5 空白 / `&` 継続行の結合、余分な空行や第 3 空行以降の無視カードを検出。 | `LogicalCard`, `PreprocessedInput`, `is_comment_line`, `is_indented_continuation`, `strip_inline_comment`, `preprocess_mcnp` |
-| [`src/lexer.rs`](../src/lexer.rs) | `nom` ベースのトークン・数値プリミティブパーサ。`e`/`E` 省略の Fortran 科学記法（例: `1.5-3`）や粒子指定子 `:n,p` を解析。 | `ws0`, `ws1`, `sep0`, `sep1`, `is_token_boundary`, `mcnp_u32`, `mcnp_i32`, `mcnp_float`, `particle_designators`, `raw_token`, `kw` |
-| [`src/shortcut.rs`](../src/shortcut.rs) | MCNP 入力ショートカット（`nR`/`R`, `nI`/`I`, `nILOG`/`ILOG`, `xM`, `nJ`/`J`）のパースと展開。 | `ShortcutItem`, `shortcut_item`, `expand_shortcut_items`, `parse_expanded_entries`, `parse_expanded_floats` |
-| [`src/templates.rs`](../src/templates.rs) | CLI `--template` およびエージェント向けの最小構成スケルトン（`skeleton-sdef`, `skeleton-kcode`）とカード別スニペットを保持。 | `TemplateTopic`, `list_templates`, `get_template` |
+| [`src/parse.rs`](../src/parse.rs) | Parsing orchestrator. Connects preprocessing with Block 1–3 parsers and provides both strict and lossy parsing. | `ParseError`, `CardLineSpans`, `LossyParseResult`, `parse_mcnp_input`, `parse_mcnp_input_lossy` |
+| [`src/ast.rs`](../src/ast.rs) | AST type definitions representing the full MCNP input and all Block 1–3 cards (with `Serialize` / `Deserialize`). | `McnpInput`, `Entry`, `Particle`, `CellCard`, `CellDefinition`, `GeometryExpr`, `CellParam`, `SurfaceCard`, `SurfaceKind`, `BoundaryCondition`, `SdefParam`, `SiCard`, `SpSbCard`, `DsCard`, `DoseCard`, `FmCard`, `FmeshCard`, `DataCard` |
+| [`src/preprocess.rs`](../src/preprocess.rs) | Line-oriented preprocessing. Splits into 3 blocks on blank lines, strips `c` comment lines and `$` inline comments, joins 5-space / `&` continuations, and detects extra blank lines or ignored cards after the 3rd blank line. | `LogicalCard`, `PreprocessedInput`, `is_comment_line`, `is_indented_continuation`, `strip_inline_comment`, `preprocess_mcnp` |
+| [`src/lexer.rs`](../src/lexer.rs) | `nom`-based token and numeric primitive parsers. Parses Fortran scientific notation without `e`/`E` (e.g., `1.5-3`) and particle designators (`:n,p`). | `ws0`, `ws1`, `sep0`, `sep1`, `is_token_boundary`, `mcnp_u32`, `mcnp_i32`, `mcnp_float`, `particle_designators`, `raw_token`, `kw` |
+| [`src/shortcut.rs`](../src/shortcut.rs) | Parsing and expansion of MCNP input shortcuts (`nR`/`R`, `nI`/`I`, `nILOG`/`ILOG`, `xM`, `nJ`/`J`). | `ShortcutItem`, `shortcut_item`, `expand_shortcut_items`, `parse_expanded_entries`, `parse_expanded_floats` |
+| [`src/templates.rs`](../src/templates.rs) | Holds minimal working skeletons (`skeleton-sdef`, `skeleton-kcode`) and card-specific syntax snippets for CLI `--template` and AI agents. | `TemplateTopic`, `list_templates`, `get_template` |
 
 ---
 
-## 3. 構文解析 (`src/parser/`)
+## 3. Parsing (`src/parser/`)
 
-Block 1〜3 の論理カード文字列を `nom` コンビネータで AST へ変換します。
+Converts logical card strings from Blocks 1–3 into AST nodes using `nom` combinators.
 
-| ファイル | 役割 | 主な関数 |
+| File | Role | Key Functions |
 | :--- | :--- | :--- |
-| [`src/parser/mod.rs`](../src/parser/mod.rs) | `parser` サブモジュール群の公開。 | `cell`, `data`, `source`, `surface`, `tally` |
-| [`src/parser/cell.rs`](../src/parser/cell.rs) | Block 1（Cell カード）のパーサ。`#` 補集合・空白積・`:` 和の演算子優先順位を持つブールジオメトリ式、`LIKE n BUT`、マクロボディファセット（`-10.1`）、セルパラメータを解析。 | `parse_union_expr`, `parse_cell_card`, `parse_cell_card_complete` |
-| [`src/parser/surface.rs`](../src/parser/surface.rs) | Block 2（Surface カード）のパーサ。`*`/`+` 境界条件、座標変換／周期境界 ID、平面・球・円柱・円錐・トーラス・マクロボディ・`Custom` ニーモニックを解析。 | `parse_surface_card`, `parse_surface_card_complete` |
-| [`src/parser/data.rs`](../src/parser/data.rs) | Block 3（Data カード）のディスパッチャおよび材料・分散低減・物理・制御・臨界カードのパーサ。未対応カードは `DataCard::Generic` へフォールバック。 | `parse_data_card`, `parse_data_card_complete`（内部で `parse_material_body`, `parse_wwg_body`, `parse_ww_mesh_body`, `parse_cut_body`, `parse_kcode_body`, `parse_ksrc_body`, `parse_nps_body` 等を呼び出し） |
-| [`src/parser/source.rs`](../src/parser/source.rs) | 固定線源・分布カード群のパーサ。 | `parse_sdef_body`, `parse_si_body`, `parse_sp_sb_body`, `parse_ds_body`, `parse_sc_body` |
-| [`src/parser/tally.rs`](../src/parser/tally.rs) | 標準タリー・検出器タリー・線量換算・タリー修飾カード・メッシュタリーのパーサ。 | `parse_standard_tally_body`, `parse_detector_tally_body`, `parse_dose_body`, `parse_fm_body`, `parse_fs_body`, `parse_sd_body`, `parse_tally_energy_body`, `parse_tally_time_body`, `parse_tally_cosine_body`, `parse_fc_body`, `parse_fmesh_body` |
+| [`src/parser/mod.rs`](../src/parser/mod.rs) | Exports the `parser` submodules. | `cell`, `data`, `source`, `surface`, `tally` |
+| [`src/parser/cell.rs`](../src/parser/cell.rs) | Block 1 (Cell card) parser. Parses boolean geometry expressions with operator precedence (`#` complement > space intersection > `:` union), `LIKE n BUT`, macrobody facets (`-10.1`), and cell parameters. | `parse_union_expr`, `parse_cell_card`, `parse_cell_card_complete` |
+| [`src/parser/surface.rs`](../src/parser/surface.rs) | Block 2 (Surface card) parser. Parses `*`/`+` boundary conditions, transform / periodic boundary IDs, planes, spheres, cylinders, cones, tori, macrobodies, and `Custom` mnemonics. | `parse_surface_card`, `parse_surface_card_complete` |
+| [`src/parser/data.rs`](../src/parser/data.rs) | Block 3 (Data card) dispatcher and parsers for materials, variance reduction, physics, control, and criticality cards. Falls back to `DataCard::Generic` for unsupported cards. | `parse_data_card`, `parse_data_card_complete` (internally calls `parse_material_body`, `parse_wwg_body`, `parse_ww_mesh_body`, `parse_cut_body`, `parse_kcode_body`, `parse_ksrc_body`, `parse_nps_body`, etc.) |
+| [`src/parser/source.rs`](../src/parser/source.rs) | Parsers for fixed-source and distribution cards. | `parse_sdef_body`, `parse_si_body`, `parse_sp_sb_body`, `parse_ds_body`, `parse_sc_body` |
+| [`src/parser/tally.rs`](../src/parser/tally.rs) | Parsers for standard tallies, detector tallies, dose conversion, tally modifiers, and mesh tallies. | `parse_standard_tally_body`, `parse_detector_tally_body`, `parse_dose_body`, `parse_fm_body`, `parse_fs_body`, `parse_sd_body`, `parse_tally_energy_body`, `parse_tally_time_body`, `parse_tally_cosine_body`, `parse_fc_body`, `parse_fmesh_body` |
 
 ---
 
-## 4. セマンティック検証 (`src/validate/`)
+## 4. Semantic Validation (`src/validate/`)
 
-パース済み `McnpInput` と `CardLineSpans` を受け取り、6 つの検証フェーズを順に実行して `Vec<ValidationError>` を返します。共有状態は `ValidationContext` に集約されています。
+Takes a parsed `McnpInput` and `CardLineSpans`, runs 6 validation phases in sequence, and returns `Vec<ValidationError>`. Shared state is centralized in `ValidationContext`.
 
-| ファイル | 役割 | 主な型・関数 |
+| File | Role | Key Types & Functions |
 | :--- | :--- | :--- |
-| [`src/validate/mod.rs`](../src/validate/mod.rs) | 検証全体のオーケストレータ。6 フェーズを順次実行し、単体テスト群（`validate::tests`）を保持。 | `validate_mcnp_input`, `ErrorCode`, `Severity`, `ValidationCategory`, `ValidationError`（再エクスポート） |
-| [`src/validate/types.rs`](../src/validate/types.rs) | 診断レベル・カテゴリ・エラーコード（`E0xx`〜`W9xx`）および MCNP 予約キーワード定数を定義。 | `Severity`, `ValidationCategory`, `ErrorCode`, `ValidationError`, `MAX_MCNP_ID`, `KNOWN_MCNP_DATA_PREFIXES`, `KNOWN_MCNP_CELL_PARAMETERS` |
-| [`src/validate/context.rs`](../src/validate/context.rs) | フェーズ間で共有するルックアップマップ・使用済みセット・診断結果と、行番号解決・粒子モード確認などの共通ヘルパを提供。 | `ValidationContext`, `CellFillRecord`, `cell_line`, `surf_line`, `data_line`, `check_particle_in_mode`, `is_strictly_increasing` |
-| [`src/validate/structure.rs`](../src/validate/structure.rs) | **Phase 1 & 2**: 3 ブロック構造・余分な空行（`E001`〜`E004`）の検査、全カードの ID 範囲／重複検査、ルックアップマップおよび `MODE` 活性粒子セットの構築。 | `check_block_structure`, `build_lookup_maps` |
-| [`src/validate/surface.rs`](../src/validate/surface.rs) | **Phase 3**: サーフェスの座標変換参照・周期境界制約の検査、各サーフェス／マクロボディ種別ごとのパラメータ数・幾何条件検証。 | `validate_surfaces`, `validate_surface_kind_and_params`, `macrobody_max_facets` |
-| [`src/validate/cell.rs`](../src/validate/cell.rs) | **Phase 4**: セルの材料／密度整合（Void・非 Void・`LIKE n BUT`）、ジオメトリ参照（サーフェス・ファセット・`#n` 補集合）、セルパラメータ値、循環参照（`#n` / `U`-`FILL`）の DFS 検査。 | `validate_cells`, `validate_geometry_expr`, `check_complement_cell_cycles`, `extract_fill_universes`, `check_universe_cycles` |
-| [`src/validate/data.rs`](../src/validate/data.rs) | **Phase 5**: 材料（ZAID・質量/原子分率符号混在）、熱中性子散乱 `MT`、`SI`/`SP`/`SB`/`DS`、タリー群、`IMP`/`WW*`、`TR`/`NPS`/`KCODE`、`Generic` カードの単体検証（`FMESH`/`SDEF` は専用モジュールへ委譲）。 | `validate_data_cards`, `is_valid_zaid` |
-| [`src/validate/fmesh.rs`](../src/validate/fmesh.rs) | `FMESH` メッシュタリーの専用検証（番号末尾 `4`、単一粒子、未認識キーワード、空間・エネルギー・時間メッシュの単調性・区間数、`OUT`/`TYPE`/`TALLY`/`TR` 等）。 | `validate_fmesh` |
-| [`src/validate/sdef.rs`](../src/validate/sdef.rs) | `SDEF` 一般線源定義の専用検証（キーワード重複・未知・範囲、`CCC` セル参照、特殊 `PAR` 判定、`FPOS`/1段階依存/`Dn` 重複禁止、`PAR=BG`+`LOC`、`TR=Dm`+`SIm L` 等）。 | `validate_sdef` |
-| [`src/validate/cross_ref.rs`](../src/validate/cross_ref.rs) | **Phase 6**: 複数カードに跨る整合検査（`SDEF`/`KCODE`/`SSR` の有無、3D ベクトル分布伝搬を含む `SI`/`SP`/`SB` ペアリングと長さ、`DE`/`DF` ペアリング、全セルの `IMP` カバレッジ、未使用 Surface/Material 警告）。 | `validate_cross_references` |
+| [`src/validate/mod.rs`](../src/validate/mod.rs) | Validation orchestrator. Runs the 6 phases in order and contains unit tests (`validate::tests`). | `validate_mcnp_input`, `ErrorCode`, `Severity`, `ValidationCategory`, `ValidationError` (re-exported) |
+| [`src/validate/types.rs`](../src/validate/types.rs) | Defines diagnostic severities, categories, error codes (`E0xx`–`W9xx`), and MCNP reserved keyword constants. | `Severity`, `ValidationCategory`, `ErrorCode`, `ValidationError`, `MAX_MCNP_ID`, `KNOWN_MCNP_DATA_PREFIXES`, `KNOWN_MCNP_CELL_PARAMETERS` |
+| [`src/validate/context.rs`](../src/validate/context.rs) | Provides lookup maps, used-ID sets, diagnostic accumulation, and shared helpers such as line resolution and particle mode checks across phases. | `ValidationContext`, `CellFillRecord`, `cell_line`, `surf_line`, `data_line`, `check_particle_in_mode`, `is_strictly_increasing` |
+| [`src/validate/structure.rs`](../src/validate/structure.rs) | **Phase 1 & 2**: Checks 3-block structure and extra blank lines (`E001`–`E004`), validates ID ranges and duplicates across all cards, and builds lookup maps and the active `MODE` particle set. | `check_block_structure`, `build_lookup_maps` |
+| [`src/validate/surface.rs`](../src/validate/surface.rs) | **Phase 3**: Validates surface transform references, periodic boundary constraints, and parameter counts/geometric conditions per surface/macrobody kind. | `validate_surfaces`, `validate_surface_kind_and_params`, `macrobody_max_facets` |
+| [`src/validate/cell.rs`](../src/validate/cell.rs) | **Phase 4**: Validates cell material/density consistency (void, non-void, `LIKE n BUT`), geometry references (surfaces, facets, `#n` complements), cell parameter values, and DFS cycle checks (`#n` / `U`-`FILL`). | `validate_cells`, `validate_geometry_expr`, `check_complement_cell_cycles`, `extract_fill_universes`, `check_universe_cycles` |
+| [`src/validate/data.rs`](../src/validate/data.rs) | **Phase 5**: Per-card validation for materials (ZAID, mixed mass/atom fraction signs), thermal scattering `MT`, `SI`/`SP`/`SB`/`DS`, tallies, `IMP`/`WW*`, `TR`/`NPS`/`KCODE`, and `Generic` cards (delegates `FMESH`/`SDEF` to dedicated modules). | `validate_data_cards`, `is_valid_zaid` |
+| [`src/validate/fmesh.rs`](../src/validate/fmesh.rs) | Dedicated `FMESH` mesh tally validation (trailing digit `4`, single particle, unrecognized keywords, spatial/energy/time mesh monotonicity and interval counts, `OUT`/`TYPE`/`TALLY`/`TR`, etc.). | `validate_fmesh` |
+| [`src/validate/sdef.rs`](../src/validate/sdef.rs) | Dedicated `SDEF` general source validation (duplicate/unknown/out-of-range keywords, `CCC` cell refs, special `PAR` rules, `FPOS`/1-level dependency/no duplicate `Dn`, `PAR=BG`+`LOC`, `TR=Dm`+`SIm L`, etc.). | `validate_sdef` |
+| [`src/validate/cross_ref.rs`](../src/validate/cross_ref.rs) | **Phase 6**: Cross-card consistency checks (`SDEF`/`KCODE`/`SSR` presence, `SI`/`SP`/`SB` pairing and lengths including 3D vector distribution propagation, `DE`/`DF` pairing, `IMP` coverage for all cells, unused Surface/Material warnings). | `validate_cross_references` |
 
 ---
 
-## 5. 静的解析・診断・LSP支援 (`src/analysis/`)
+## 5. Static Analysis, Diagnostics & LSP Support (`src/analysis/`)
 
-CLI（`--validate` / `--symbols` / `--inspect`）および LSP サーバの共通バックエンドを提供します。[`src/analysis/mod.rs`](../src/analysis/mod.rs) から利用するシンボルをクレート内部向けに再エクスポートしています。
+Provides the shared backend for the CLI (`--validate` / `--symbols` / `--inspect`) and the LSP server. [`src/analysis/mod.rs`](../src/analysis/mod.rs) re-exports symbols for crate-internal use.
 
-| ファイル | 役割 | 主な型・関数 |
+| File | Role | Key Types & Functions |
 | :--- | :--- | :--- |
-| [`src/analysis/mod.rs`](../src/analysis/mod.rs) | サブモジュールの公開・再エクスポート、AST 走査の内部共通ヘルパ、統合テスト（`analysis::tests`）を保持。 | `extract_fill_universes`, `collect_geometry_refs`（いずれも `pub(super)`） |
-| [`src/analysis/diagnostics.rs`](../src/analysis/diagnostics.rs) | 構文エラー・セマンティック検証エラーを統合し、修正ヒント付きのレポート生成とテキスト整形を行う。余分な空行（`E004`）がある場合は連鎖誤検知を抑止して `E004` を最優先で返す。 | `DiagnosticItem`, `ValidationReport`, `hint_for_validation_error`, `analyze_diagnostics`, `format_validation_report` |
-| [`src/analysis/symbols.rs`](../src/analysis/symbols.rs) | 全定義シンボル（Cell / Surface / Material / Universe / Transform / Tally / Distribution）の抽出、参照関係集計、衝突しない次の空き ID 提案（`NextAvailableIds`）の生成。 | `SymbolsReport`, `CellSymbol`, `SurfaceSymbol`, `MaterialSymbol`, `UniverseSymbol`, `TransformSymbol`, `TallySymbol`, `DistributionSymbol`, `NextAvailableIds`, `analyze_symbols`, `build_symbols_report`, `format_symbols_report` |
-| [`src/analysis/inspect.rs`](../src/analysis/inspect.rs) | 入力全体のクロスリファレンス索引（`ReferenceIndex`）の構築と、特定ターゲット（例: `c1`, `s10`, `m1`, `u1`, `tr1`, `f4`, `d1`）の定義・参照箇所の検索・整形。 | `DefinitionLocation`, `ReferenceLocation`, `InspectReport`, `InspectTarget`, `parse_inspect_target`, `inspect_target`, `inspect_target_entity`, `format_inspect_report`, `collect_all_references` (`pub(super)`) |
-| [`src/analysis/cursor.rs`](../src/analysis/cursor.rs) | エディタの 0-based 行・列位置からブロック種別とトークン文脈を解決し、対応する `InspectTarget`、MCNP サーフェス解説、キーワードドキュメントを返す。 | `McnpBlockKind`, `ResolvedCursorTarget`, `detect_block_at_line`, `resolve_symbol_at_position` |
+| [`src/analysis/mod.rs`](../src/analysis/mod.rs) | Exposes and re-exports submodules, provides internal AST traversal helpers, and holds integration tests (`analysis::tests`). | `extract_fill_universes`, `collect_geometry_refs` (both `pub(super)`) |
+| [`src/analysis/diagnostics.rs`](../src/analysis/diagnostics.rs) | Combines syntax and semantic validation errors, generates reports with fix hints, and formats text output. Suppresses cascading false positives when extra blank lines (`E004`) exist and reports `E004` with top priority. | `DiagnosticItem`, `ValidationReport`, `hint_for_validation_error`, `analyze_diagnostics`, `format_validation_report` |
+| [`src/analysis/symbols.rs`](../src/analysis/symbols.rs) | Extracts all defined symbols (Cell / Surface / Material / Universe / Transform / Tally / Distribution), aggregates reference counts, and computes conflict-free `NextAvailableIds`. | `SymbolsReport`, `CellSymbol`, `SurfaceSymbol`, `MaterialSymbol`, `UniverseSymbol`, `TransformSymbol`, `TallySymbol`, `DistributionSymbol`, `NextAvailableIds`, `analyze_symbols`, `build_symbols_report`, `format_symbols_report` |
+| [`src/analysis/inspect.rs`](../src/analysis/inspect.rs) | Builds the input-wide cross-reference index (`ReferenceIndex`) and resolves/formats definitions and all references for a specific target (e.g., `c1`, `s10`, `m1`, `u1`, `tr1`, `f4`, `d1`). | `DefinitionLocation`, `ReferenceLocation`, `InspectReport`, `InspectTarget`, `parse_inspect_target`, `inspect_target`, `inspect_target_entity`, `format_inspect_report`, `collect_all_references` (`pub(super)`) |
+| [`src/analysis/cursor.rs`](../src/analysis/cursor.rs) | Resolves block type and token context from a 0-based editor line/column position, returning the corresponding `InspectTarget`, MCNP surface documentation, or keyword reference. | `McnpBlockKind`, `ResolvedCursorTarget`, `detect_block_at_line`, `resolve_symbol_at_position` |
 
 ---
 
-## 6. CLI / LSP サーバ (`src/lsp.rs`, `src/main.rs`)
+## 6. CLI / LSP Server (`src/lsp.rs`, `src/main.rs`)
 
-| ファイル | 役割 | 主な公開型・関数 |
+| File | Role | Key Public Types & Functions |
 | :--- | :--- | :--- |
-| [`src/lsp.rs`](../src/lsp.rs) | `tower-lsp` を用いた Language Server 実装。`analysis` および `templates` の結果を LSP の Diagnostics / Hover / Go-to-Definition / Find References / Document Symbols / Completion に変換し、stdio でサービスを提供する。 | `run_lsp_stdio` |
-| [`src/main.rs`](../src/main.rs) | 単一バイナリ（`mcnp-input-parser`）のクレートルートおよび CLI エントリポイント。`--validate`, `--symbols`, `--inspect`, `--template`, `--summary`, `--json`, `--lsp` の各オプションを処理。 | `main` |
+| [`src/lsp.rs`](../src/lsp.rs) | Language Server implementation using `tower-lsp`. Translates `analysis` and `templates` results into LSP Diagnostics, Hover, Go-to-Definition, Find References, Document Symbols, and Completion over stdio. | `run_lsp_stdio` |
+| [`src/main.rs`](../src/main.rs) | Crate root and CLI entry point for the single binary (`mcnp-input-parser`). Handles `--validate`, `--symbols`, `--inspect`, `--template`, `--summary`, `--json`, and `--lsp`. | `main` |
