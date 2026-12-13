@@ -3,7 +3,7 @@ use crate::ast::{
     CellCard, CellDefinition, CellParam, DataCard, FmBin, McnpInput, SdefValue, SdefVariable,
     SiEntry, SurfaceCard, TallyTarget,
 };
-use crate::{parse_mcnp_input_lossy, CardLineSpans};
+use crate::parse::{parse_mcnp_input_lossy, CardLineSpans};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 

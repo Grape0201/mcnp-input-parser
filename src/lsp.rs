@@ -11,7 +11,7 @@ use tower_lsp::lsp_types::*;
 use tower_lsp::{Client, LanguageServer, LspService, Server};
 
 /// Computes a 0-based LSP [`Range`] covering the non-comment, non-whitespace code span of a 1-based line.
-pub fn line_code_range(content: &str, line_1based: Option<usize>) -> Range {
+fn line_code_range(content: &str, line_1based: Option<usize>) -> Range {
     let lines: Vec<&str> = content.lines().collect();
     let idx = line_1based.unwrap_or(1).saturating_sub(1);
     if let Some(&raw_line) = lines.get(idx) {
@@ -45,7 +45,7 @@ pub fn line_code_range(content: &str, line_1based: Option<usize>) -> Range {
 }
 
 /// Converts MCNP validation diagnostics for `content` into LSP [`Diagnostic`] items.
-pub fn build_lsp_diagnostics(content: &str) -> Vec<Diagnostic> {
+fn build_lsp_diagnostics(content: &str) -> Vec<Diagnostic> {
     let report = analyze_diagnostics(content);
     report
         .diagnostics
@@ -72,7 +72,7 @@ pub fn build_lsp_diagnostics(content: &str) -> Vec<Diagnostic> {
 }
 
 /// Builds an LSP [`Hover`] response for a cursor position in `content`.
-pub fn compute_hover(content: &str, pos: Position) -> Option<Hover> {
+fn compute_hover(content: &str, pos: Position) -> Option<Hover> {
     let resolved = resolve_symbol_at_position(content, pos.line, pos.character)?;
     let markdown = match resolved {
         ResolvedCursorTarget::Entity { target, token } => {
@@ -134,7 +134,7 @@ pub fn compute_hover(content: &str, pos: Position) -> Option<Hover> {
 }
 
 /// Computes Go-to-Definition locations for a cursor position in `content`.
-pub fn compute_definitions(uri: &Url, content: &str, pos: Position) -> Option<GotoDefinitionResponse> {
+fn compute_definitions(uri: &Url, content: &str, pos: Position) -> Option<GotoDefinitionResponse> {
     let resolved = resolve_symbol_at_position(content, pos.line, pos.character)?;
     match resolved {
         ResolvedCursorTarget::Entity { target, token } => {
@@ -164,7 +164,7 @@ pub fn compute_definitions(uri: &Url, content: &str, pos: Position) -> Option<Go
 }
 
 /// Computes Find-References locations for a cursor position in `content`.
-pub fn compute_references(
+fn compute_references(
     uri: &Url,
     content: &str,
     pos: Position,
@@ -224,7 +224,7 @@ fn make_doc_symbol(
 }
 
 /// Computes hierarchical [`DocumentSymbol`]s for `content`.
-pub fn compute_document_symbols(content: &str) -> Vec<DocumentSymbol> {
+fn compute_document_symbols(content: &str) -> Vec<DocumentSymbol> {
     let rep = analyze_symbols(content);
     let mut groups = Vec::new();
 
@@ -393,7 +393,7 @@ pub fn compute_document_symbols(content: &str) -> Vec<DocumentSymbol> {
 }
 
 /// Computes context-aware [`CompletionItem`]s for a cursor position in `content`.
-pub fn compute_completions(content: &str, pos: Position) -> Vec<CompletionItem> {
+fn compute_completions(content: &str, pos: Position) -> Vec<CompletionItem> {
     let block = detect_block_at_line(content, pos.line);
     let symbols = analyze_symbols(content);
     let next = &symbols.next_available_ids;
@@ -586,7 +586,7 @@ pub fn compute_completions(content: &str, pos: Position) -> Vec<CompletionItem> 
 }
 
 /// MCNP Language Server implementation powered by `tower-lsp`.
-pub struct McnpLanguageServer {
+struct McnpLanguageServer {
     client: Client,
     documents: RwLock<HashMap<Url, String>>,
 }
@@ -737,7 +737,7 @@ impl LanguageServer for McnpLanguageServer {
 }
 
 /// Starts the MCNP Language Server over standard input/output (`stdio`).
-pub async fn run_lsp_stdio() {
+pub(crate) async fn run_lsp_stdio() {
     let stdin = tokio::io::stdin();
     let stdout = tokio::io::stdout();
     let (service, socket) = LspService::new(McnpLanguageServer::new);

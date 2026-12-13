@@ -60,21 +60,6 @@ pub fn mcnp_u32(input: &str) -> IResult<&str, u32> {
     Ok((rem, val))
 }
 
-/// Parses an unsigned 64-bit integer at a token boundary.
-pub fn mcnp_u64(input: &str) -> IResult<&str, u64> {
-    let (rem, digits) = digit1(input)?;
-    if !is_token_boundary(rem) {
-        return Err(nom::Err::Error(nom::error::Error::new(
-            input,
-            nom::error::ErrorKind::Digit,
-        )));
-    }
-    let val = digits.parse::<u64>().map_err(|_| {
-        nom::Err::Error(nom::error::Error::new(input, nom::error::ErrorKind::Digit))
-    })?;
-    Ok((rem, val))
-}
-
 /// Parses a signed 32-bit integer at a token boundary.
 pub fn mcnp_i32(input: &str) -> IResult<&str, i32> {
     let (rem, raw) = recognize(pair(opt(one_of("+-")), digit1))(input)?;
@@ -161,16 +146,8 @@ pub fn particle_designators(input: &str) -> IResult<&str, Vec<Particle>> {
 }
 
 /// Parses a generic non-delimiter token.
-pub fn raw_token(input: &str) -> IResult<&str, &str> {
+pub(crate) fn raw_token(input: &str) -> IResult<&str, &str> {
     take_while1(|c: char| !c.is_whitespace() && c != ',' && c != '=')(input)
-}
-
-/// Parses a key-value identifier (e.g., `imp`, `vol`, `*trcl`, `fill`).
-pub fn identifier(input: &str) -> IResult<&str, &str> {
-    recognize(pair(
-        opt(one_of("*+")),
-        take_while1(|c: char| c.is_ascii_alphanumeric() || c == '_' || c == '/'),
-    ))(input)
 }
 
 /// Helper for case-insensitive keyword matching at token boundary.

@@ -1,24 +1,3 @@
-pub mod analysis;
-pub mod ast;
-pub mod lexer;
-pub mod lsp;
-pub mod parser;
-pub mod preprocess;
-pub mod shortcut;
-pub mod templates;
-pub mod validate;
-
-pub use crate::analysis::{
-    analyze_diagnostics, analyze_symbols, detect_block_at_line, format_inspect_report,
-    format_symbols_report, format_validation_report, inspect_target, inspect_target_entity,
-    resolve_symbol_at_position, InspectReport, InspectTarget, McnpBlockKind, ResolvedCursorTarget,
-    SymbolsReport, ValidationReport,
-};
-pub use crate::templates::{get_template, list_templates, TemplateTopic};
-pub use crate::validate::{
-    validate_mcnp_input, ErrorCode, Severity, ValidationCategory, ValidationError,
-};
-
 use crate::ast::McnpInput;
 use crate::parser::cell::parse_cell_card_complete;
 use crate::parser::data::parse_data_card_complete;
@@ -29,7 +8,7 @@ use thiserror::Error;
 
 /// Error returned when parsing an MCNP input file fails.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
-pub enum ParseError {
+pub(crate) enum ParseError {
     #[error("Error in Cell Card at line {line_number}: {message}")]
     CellError { line_number: usize, message: String },
 
@@ -42,7 +21,7 @@ pub enum ParseError {
 
 impl ParseError {
     /// Returns the 1-based starting line number where the error occurred.
-    pub fn line_number(&self) -> usize {
+    pub(crate) fn line_number(&self) -> usize {
         match self {
             ParseError::CellError { line_number, .. }
             | ParseError::SurfaceError { line_number, .. }
@@ -53,37 +32,37 @@ impl ParseError {
 
 /// 1-based line number mappings for parsed MCNP cards.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct CardLineSpans {
+pub(crate) struct CardLineSpans {
     /// Maps `CellCard::id` to its 1-based starting line number.
-    pub cell_lines: HashMap<u32, usize>,
+    pub(crate) cell_lines: HashMap<u32, usize>,
     /// Maps `SurfaceCard::id` to its 1-based starting line number.
-    pub surface_lines: HashMap<u32, usize>,
+    pub(crate) surface_lines: HashMap<u32, usize>,
     /// 1-based starting line numbers corresponding to `McnpInput::cells` by index.
-    pub cell_card_lines: Vec<usize>,
+    pub(crate) cell_card_lines: Vec<usize>,
     /// 1-based starting line numbers corresponding to `McnpInput::surfaces` by index.
-    pub surface_card_lines: Vec<usize>,
+    pub(crate) surface_card_lines: Vec<usize>,
     /// 1-based starting line numbers corresponding to `McnpInput::data_cards` by index.
-    pub data_card_lines: Vec<usize>,
+    pub(crate) data_card_lines: Vec<usize>,
     /// 1-based line numbers of non-trailing blank lines after the title card.
-    pub blank_line_numbers: Vec<usize>,
+    pub(crate) blank_line_numbers: Vec<usize>,
     /// 1-based line numbers of blank lines appearing before the very first logical card.
-    pub leading_blank_lines: Vec<usize>,
+    pub(crate) leading_blank_lines: Vec<usize>,
     /// 1-based line numbers of consecutive (2nd+) non-trailing blank lines.
-    pub consecutive_blank_lines: Vec<usize>,
+    pub(crate) consecutive_blank_lines: Vec<usize>,
     /// Logical cards appearing after the 3rd blank line that MCNP ignores/truncates.
-    pub trailing_ignored_cards: Vec<LogicalCard>,
+    pub(crate) trailing_ignored_cards: Vec<LogicalCard>,
 }
 
 /// Result of lossy MCNP parsing that recovers valid cards even when some cards fail to parse.
 #[derive(Debug, Clone, PartialEq)]
-pub struct LossyParseResult {
-    pub input: McnpInput,
-    pub spans: CardLineSpans,
-    pub errors: Vec<ParseError>,
+pub(crate) struct LossyParseResult {
+    pub(crate) input: McnpInput,
+    pub(crate) spans: CardLineSpans,
+    pub(crate) errors: Vec<ParseError>,
 }
 
 /// Parses a complete MCNP input string into an [`McnpInput`] AST.
-pub fn parse_mcnp_input(input: &str) -> Result<McnpInput, ParseError> {
+pub(crate) fn parse_mcnp_input(input: &str) -> Result<McnpInput, ParseError> {
     let pre = preprocess_mcnp(input);
 
     let mut cells = Vec::with_capacity(pre.cell_cards.len());
@@ -125,7 +104,7 @@ pub fn parse_mcnp_input(input: &str) -> Result<McnpInput, ParseError> {
 
 /// Parses an MCNP input string in lossy mode, collecting valid cards, line number spans,
 /// and any card-level [`ParseError`]s without aborting on the first error.
-pub fn parse_mcnp_input_lossy(input: &str) -> LossyParseResult {
+pub(crate) fn parse_mcnp_input_lossy(input: &str) -> LossyParseResult {
     let pre = preprocess_mcnp(input);
 
     let mut cells = Vec::with_capacity(pre.cell_cards.len());

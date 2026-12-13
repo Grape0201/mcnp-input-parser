@@ -2,7 +2,7 @@ use super::types::{ErrorCode, Severity, ValidationCategory, ValidationError};
 use crate::ast::{
     CellCard, DoseCard, DsCard, McnpInput, Particle, SiCard, SpSbCard, SurfaceCard, TallyKind,
 };
-use crate::CardLineSpans;
+use crate::parse::CardLineSpans;
 use std::collections::{HashMap, HashSet};
 
 pub(super) struct CellFillRecord {

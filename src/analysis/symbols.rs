@@ -3,7 +3,7 @@ use super::extract_fill_universes;
 use crate::ast::{
     BoundaryCondition, CellDefinition, CellParam, DataCard, McnpInput, SurfaceKind,
 };
-use crate::{parse_mcnp_input_lossy, CardLineSpans};
+use crate::parse::{parse_mcnp_input_lossy, CardLineSpans};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 

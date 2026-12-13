@@ -1,7 +1,20 @@
-use mcnp_input_parser::{
+mod analysis;
+mod ast;
+mod lexer;
+mod lsp;
+mod parse;
+mod parser;
+mod preprocess;
+mod shortcut;
+mod templates;
+mod validate;
+
+use crate::analysis::{
     analyze_diagnostics, analyze_symbols, format_inspect_report, format_symbols_report,
-    format_validation_report, get_template, inspect_target, list_templates, parse_mcnp_input,
+    format_validation_report, inspect_target,
 };
+use crate::parse::parse_mcnp_input;
+use crate::templates::{get_template, list_templates};
 use std::env;
 use std::fs;
 use std::io::{self, Read};
@@ -118,7 +131,7 @@ fn main() {
             .enable_all()
             .build()
             .expect("Failed to initialize Tokio runtime for LSP server");
-        rt.block_on(mcnp_input_parser::lsp::run_lsp_stdio());
+        rt.block_on(crate::lsp::run_lsp_stdio());
         return;
     }
 

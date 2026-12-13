@@ -1,6 +1,6 @@
 use crate::ast::{DataCard, McnpInput};
 use crate::validate::{validate_mcnp_input, ErrorCode, Severity, ValidationCategory, ValidationError};
-use crate::{parse_mcnp_input_lossy, ParseError};
+use crate::parse::{parse_mcnp_input_lossy, ParseError};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

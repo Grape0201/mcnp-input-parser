@@ -1,6 +1,6 @@
 # mcnp-input-parser
 
-Rust のパーサコンビネータライブラリ [`nom`](https://github.com/rust-bakery/nom) を用いて構築された、**MCNP (Monte Carlo N-Particle)** 入力ファイル用の型安全なパーサライブラリおよび CLI ツールです。
+Rust のパーサコンビネータライブラリ [`nom`](https://github.com/rust-bakery/nom) を用いて構築された、**MCNP (Monte Carlo N-Particle)** 入力ファイル用の型安全なパーサ・検証 CLI ツールおよび Language Server です。
 
 臨界計算体系から、固定線源・遮蔽計算（Fixed-Source / Shielding）で多用される各種線源定義・分布カード、タリー・線量換算、Weight Window 等の分散低減カードまで幅広く対応しています。
 
@@ -72,16 +72,14 @@ cargo run -- --validate --json /path/to/mcnp_input.inp
 cargo run -- --symbols --json /path/to/mcnp_input.inp
 
 # Language Server (LSP) の起動 (stdio)
-cargo run --bin mcnp-lsp
-# または
 cargo run -- --lsp
 ```
 
 ---
 
-## Language Server (`mcnp-lsp`)
+## Language Server (`--lsp`)
 
-`tower-lsp` を用いた MCNP 入力ファイル用の Language Server (`mcnp-lsp`) を同梱しています。VS Code、Neovim、Helix 等の LSP クライアントから標準入出力（stdio）経由で接続できます。
+`tower-lsp` を用いた MCNP 入力ファイル用の Language Server を `--lsp` オプションで起動できます。VS Code、Neovim、Helix 等の LSP クライアントから `mcnp-input-parser --lsp` として標準入出力（stdio）経由で接続できます。
 
 - **Diagnostics (`textDocument/publishDiagnostics`)**:
   - 構文エラーおよびセマンティック検証エラー・警告（未定義の Surface / Material / Cell / Universe / Transform、ビン境界の非単調増加、`SI`/`SP` の要素数不一致、`IMP` の漏れ等）をリアルタイムに検出し、具体的な修正ヒント (`Hint: ...`) を表示します。
@@ -105,37 +103,6 @@ cargo run -- --lsp
 - **影響範囲・逆引き参照調査 (`--inspect`)**: 既存のサーフェスや材料、セルを変更・削除する前に、それを参照している全カード・行番号を特定します。
 - **構文テンプレート参照 (`--template`)**: マクロボディのファセット番号（`.1`〜`.8`）や `SDEF`/`SI`/`SP`、タリー類の正確な引数順序を参照します。
 - **自動検証・自己修正ループ (`--validate`)**: 生成・編集後に構文・セマンティック検証を実行し、`Hint` に基づいてエラーが 0 件になるまで自己修正します。
-
----
-
-## Rust API での使い方
-
-```rust
-use mcnp_input_parser::parse_mcnp_input;
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let input_text = std::fs::read_to_string("input.inp")?;
-    
-    // MCNP 入力ファイルをパース
-    let ast = parse_mcnp_input(&input_text)?;
-    
-    println!("Title: {}", ast.title);
-    println!("Cells: {}", ast.cells.len());
-    println!("Surfaces: {}", ast.surfaces.len());
-    println!("Data cards: {}", ast.data_cards.len());
-    
-    // セルカードの探索
-    for cell in &ast.cells {
-        println!("Cell {}: {:?}", cell.id, cell.definition);
-    }
-    
-    // JSON にシリアライズ
-    let json = serde_json::to_string_pretty(&ast)?;
-    println!("{}", json);
-    
-    Ok(())
-}
-```
 
 ---
 

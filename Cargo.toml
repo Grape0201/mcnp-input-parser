@@ -2,16 +2,7 @@
 name = "mcnp-input-parser"
 version = "0.1.0"
 edition = "2021"
-description = "MCNP input file parser built with nom"
-default-run = "mcnp-input-parser"
-
-[[bin]]
-name = "mcnp-input-parser"
-path = "src/main.rs"
-
-[[bin]]
-name = "mcnp-lsp"
-path = "src/bin/mcnp-lsp.rs"
+description = "MCNP input file parser, validator, and LSP server"
 
 [dependencies]
 nom = "7.1"

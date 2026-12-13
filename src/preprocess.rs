@@ -77,7 +77,7 @@ pub fn strip_inline_comment(line: &str) -> &str {
 }
 
 /// Converts a slice of raw lines (within a single MCNP block) into logical cards.
-pub fn extract_logical_cards(lines: &[(usize, &str)]) -> Vec<LogicalCard> {
+fn extract_logical_cards(lines: &[(usize, &str)]) -> Vec<LogicalCard> {
     let mut cards: Vec<LogicalCard> = Vec::new();
     let mut force_continue_next = false;
 

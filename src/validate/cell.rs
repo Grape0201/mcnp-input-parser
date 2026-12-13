@@ -5,7 +5,7 @@ use super::types::{
     MAX_MCNP_ID,
 };
 use crate::ast::{CellCard, CellDefinition, CellParam, Entry, GeometryExpr, Particle};
-use crate::CardLineSpans;
+use crate::parse::CardLineSpans;
 use std::collections::{HashMap, HashSet};
 
 pub(super) fn validate_cells(ctx: &mut ValidationContext<'_>) {

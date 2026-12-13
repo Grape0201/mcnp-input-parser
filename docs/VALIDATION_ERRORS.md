@@ -1,42 +1,23 @@
 # MCNP 入力ファイル 検出エラー・警告一覧 (`mcnp-input-parser`)
 
-本ドキュメントは、[`mcnp-input-parser`](../src/lib.rs) の構文解析（[`parse_mcnp_input`](../src/lib.rs) / [`parse_mcnp_input_lossy`](../src/lib.rs)）およびセマンティック検証（[`validate_mcnp_input`](../src/validate/mod.rs)）によって検出されるエラーおよび警告の一覧をまとめたリファレンスです。
+本ドキュメントは、`mcnp-input-parser` の構文解析（[`parse_mcnp_input`](../src/parse.rs) / [`parse_mcnp_input_lossy`](../src/parse.rs)）およびセマンティック検証（[`validate_mcnp_input`](../src/validate/mod.rs)）によって検出されるエラーおよび警告の一覧をまとめたリファレンスです。
 
 ---
 
 ## 1. 使い方
 
-```rust
-use mcnp_input_parser::{parse_mcnp_input_lossy, validate_mcnp_input, Severity};
-
-let res = parse_mcnp_input_lossy(mcnp_text);
-
-// 1. カード単体の構文エラー (ParseError)
-for syntax_err in &res.errors {
-    eprintln!("[SYNTAX] {}", syntax_err);
-}
-
-// 2. AST 全体のセマンティック検証・クロスリファレンスエラー (ValidationError)
-let diagnostics = validate_mcnp_input(&res.input, &res.spans);
-for diag in &diagnostics {
-    match diag.severity {
-        Severity::Error => eprintln!("{}", diag),
-        Severity::Warning => println!("{}", diag),
-    }
-}
-```
-
-CLI からは `--validate` オプションで実行できます：
+CLI から `--validate` オプション（JSON 出力が必要な場合は `--json` を併用）で実行できます：
 
 ```bash
 cargo run -- --validate path/to/input.i
+cargo run -- --validate --json path/to/input.i
 ```
 
 ---
 
 ## 2. 構文解析エラー (`ParseError`)
 
-[`parse_mcnp_input`](../src/lib.rs) および [`parse_mcnp_input_lossy`](../src/lib.rs) で検出されるカードレベルの構文エラーです。
+[`parse_mcnp_input`](../src/parse.rs) および [`parse_mcnp_input_lossy`](../src/parse.rs) で検出されるカードレベルの構文エラーです。
 
 | バリアント | 発生箇所 | 検出内容・具体例 |
 | :--- | :--- | :--- |

@@ -18,7 +18,7 @@ MCNP入力テキスト (&str)
 PreprocessedInput (message / title / cell_cards / surface_cards / data_cards / 空行情報)
   │
   ▼  parser/*  (+ lexer.rs, shortcut.rs)
-McnpInput (AST: ast.rs) + CardLineSpans (行番号マップ: lib.rs)
+McnpInput (AST: ast.rs) + CardLineSpans (行番号マップ: parse.rs)
   │
   ├─▶ validate/*   ──▶ Vec<ValidationError> (セマンティック検証・クロスリファレンス)
   │
@@ -34,10 +34,10 @@ McnpInput (AST: ast.rs) + CardLineSpans (行番号マップ: lib.rs)
 
 | ファイル | 役割 | 主な公開型・関数 |
 | :--- | :--- | :--- |
-| [`src/lib.rs`](../src/lib.rs) | クレートのエントリポイント。各モジュールの公開・再エクスポートと、トップレベルのパース関数を提供。 | `ParseError`, `CardLineSpans`, `LossyParseResult`, `parse_mcnp_input`, `parse_mcnp_input_lossy` |
+| [`src/parse.rs`](../src/parse.rs) | 構文解析のオーケストレータ。前処理と Block 1〜3 パーサを結合し、厳密パースおよび損失許容（lossy）パースを提供。 | `ParseError`, `CardLineSpans`, `LossyParseResult`, `parse_mcnp_input`, `parse_mcnp_input_lossy` |
 | [`src/ast.rs`](../src/ast.rs) | MCNP 入力全体および Block 1〜3 の各カードを表す AST 型定義（`Serialize` / `Deserialize` 対応）。 | `McnpInput`, `Entry`, `Particle`, `CellCard`, `CellDefinition`, `GeometryExpr`, `CellParam`, `SurfaceCard`, `SurfaceKind`, `BoundaryCondition`, `SdefParam`, `SiCard`, `SpSbCard`, `DsCard`, `DoseCard`, `FmCard`, `FmeshCard`, `DataCard` |
-| [`src/preprocess.rs`](../src/preprocess.rs) | 行指向前処理。空行による 3 ブロック分割、`c` コメント行・`$` インラインコメント除去、5 空白 / `&` 継続行の結合、余分な空行や第 3 空行以降の無視カードを検出。 | `LogicalCard`, `PreprocessedInput`, `is_comment_line`, `is_indented_continuation`, `strip_inline_comment`, `extract_logical_cards`, `preprocess_mcnp` |
-| [`src/lexer.rs`](../src/lexer.rs) | `nom` ベースのトークン・数値プリミティブパーサ。`e`/`E` 省略の Fortran 科学記法（例: `1.5-3`）や粒子指定子 `:n,p` を解析。 | `ws0`, `ws1`, `sep0`, `sep1`, `is_token_boundary`, `mcnp_u32`, `mcnp_u64`, `mcnp_i32`, `mcnp_float`, `particle_designators`, `raw_token`, `identifier`, `kw` |
+| [`src/preprocess.rs`](../src/preprocess.rs) | 行指向前処理。空行による 3 ブロック分割、`c` コメント行・`$` インラインコメント除去、5 空白 / `&` 継続行の結合、余分な空行や第 3 空行以降の無視カードを検出。 | `LogicalCard`, `PreprocessedInput`, `is_comment_line`, `is_indented_continuation`, `strip_inline_comment`, `preprocess_mcnp` |
+| [`src/lexer.rs`](../src/lexer.rs) | `nom` ベースのトークン・数値プリミティブパーサ。`e`/`E` 省略の Fortran 科学記法（例: `1.5-3`）や粒子指定子 `:n,p` を解析。 | `ws0`, `ws1`, `sep0`, `sep1`, `is_token_boundary`, `mcnp_u32`, `mcnp_i32`, `mcnp_float`, `particle_designators`, `raw_token`, `kw` |
 | [`src/shortcut.rs`](../src/shortcut.rs) | MCNP 入力ショートカット（`nR`/`R`, `nI`/`I`, `nILOG`/`ILOG`, `xM`, `nJ`/`J`）のパースと展開。 | `ShortcutItem`, `shortcut_item`, `expand_shortcut_items`, `parse_expanded_entries`, `parse_expanded_floats` |
 | [`src/templates.rs`](../src/templates.rs) | CLI `--template` およびエージェント向けの最小構成スケルトン（`skeleton-sdef`, `skeleton-kcode`）とカード別スニペットを保持。 | `TemplateTopic`, `list_templates`, `get_template` |
 
@@ -60,7 +60,7 @@ Block 1〜3 の論理カード文字列を `nom` コンビネータで AST へ�
 
 ## 4. セマンティック検証 (`src/validate/`)
 
-パース済み `McnpInput` と `CardLineSpans` を受け取り、6 つの検証フェーズを順に実行して `Vec<ValidationError>` を返します。共有状態は `ValidationContext` に集約されており、[`src/lib.rs`](../src/lib.rs) の公開 API は分割前と互換です。
+パース済み `McnpInput` と `CardLineSpans` を受け取り、6 つの検証フェーズを順に実行して `Vec<ValidationError>` を返します。共有状態は `ValidationContext` に集約されています。
 
 | ファイル | 役割 | 主な型・関数 |
 | :--- | :--- | :--- |
@@ -79,7 +79,7 @@ Block 1〜3 の論理カード文字列を `nom` コンビネータで AST へ�
 
 ## 5. 静的解析・診断・LSP支援 (`src/analysis/`)
 
-CLI（`--validate` / `--symbols` / `--inspect`）および LSP サーバの共通バックエンドを提供します。[`src/analysis/mod.rs`](../src/analysis/mod.rs) から全公開シンボルを再エクスポートしています。
+CLI（`--validate` / `--symbols` / `--inspect`）および LSP サーバの共通バックエンドを提供します。[`src/analysis/mod.rs`](../src/analysis/mod.rs) から利用するシンボルをクレート内部向けに再エクスポートしています。
 
 | ファイル | 役割 | 主な型・関数 |
 | :--- | :--- | :--- |
@@ -91,10 +91,9 @@ CLI（`--validate` / `--symbols` / `--inspect`）および LSP サーバの共�
 
 ---
 
-## 6. CLI / LSP サーバ (`src/lsp.rs`, `src/main.rs`, `src/bin/mcnp-lsp.rs`)
+## 6. CLI / LSP サーバ (`src/lsp.rs`, `src/main.rs`)
 
 | ファイル | 役割 | 主な公開型・関数 |
 | :--- | :--- | :--- |
-| [`src/lsp.rs`](../src/lsp.rs) | `tower-lsp` を用いた Language Server 実装。`analysis` および `templates` の結果を LSP の Diagnostics / Hover / Go-to-Definition / Find References / Document Symbols / Completion に変換し、stdio でサービスを提供する。 | `McnpLanguageServer`, `run_lsp_stdio`, `line_code_range`, `build_lsp_diagnostics`, `compute_hover`, `compute_definitions`, `compute_references`, `compute_document_symbols`, `compute_completions` |
-| [`src/main.rs`](../src/main.rs) | CLI バイナリ（`mcnp-input-parser`）のエントリポイント。`--validate`, `--symbols`, `--inspect`, `--template`, `--summary`, `--json`, `--lsp` の各オプションを処理。 | `main` |
-| [`src/bin/mcnp-lsp.rs`](../src/bin/mcnp-lsp.rs) | LSP 専用のスタンドアロンバイナリ（`mcnp-lsp`）。`mcnp_input_parser::lsp::run_lsp_stdio()` を起動する。 | `main` |
+| [`src/lsp.rs`](../src/lsp.rs) | `tower-lsp` を用いた Language Server 実装。`analysis` および `templates` の結果を LSP の Diagnostics / Hover / Go-to-Definition / Find References / Document Symbols / Completion に変換し、stdio でサービスを提供する。 | `run_lsp_stdio` |
+| [`src/main.rs`](../src/main.rs) | 単一バイナリ（`mcnp-input-parser`）のクレートルートおよび CLI エントリポイント。`--validate`, `--symbols`, `--inspect`, `--template`, `--summary`, `--json`, `--lsp` の各オプションを処理。 | `main` |
