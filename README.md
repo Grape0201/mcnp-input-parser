@@ -1,5 +1,8 @@
 # mcnp-input-parser
 
+> [!NOTE]
+> This is an **unofficial, third-party tool** and is **not** an official product of Los Alamos National Laboratory (LANL) or the Radiation Safety Information Computational Center (RSICC).
+
 A type-safe parser, semantic validator CLI tool, and Language Server for **MCNP (Monte Carlo N-Particle)** input files, built with the Rust parser combinator library [`nom`](https://github.com/rust-bakery/nom).
 
 It supports a wide range of MCNP features, from criticality calculation setups to fixed-source and shielding inputs, including source definitions/distributions, tallies, dose conversion functions, and variance reduction cards such as Weight Windows.
@@ -111,3 +114,20 @@ This repository includes an AI harness skill at [`.agents/skills/mcnp-input-help
 - [Supported Cards](docs/SUPPORTED_CARDS.md) — List of supported MCNP syntax, Block 1–3 cards, and parameters
 - [Architecture](docs/ARCHITECTURE.md) — Crate design, processing pipeline, and module responsibilities
 - [Validation Errors](docs/VALIDATION_ERRORS.md) — Reference of all detectable syntax and semantic error/warning codes
+
+---
+
+## Disclaimer
+
+This project is provided **"as is"**, without warranty of any kind, express or implied. Parsing and validation diagnostics are intended for editing assistance only and do **not** guarantee the physical correctness, numerical accuracy, or safety of MCNP input decks or simulation results. Always verify inputs and outputs independently using MCNP and appropriate engineering/safety review processes.
+
+---
+
+## License
+
+Licensed under either of:
+
+- [MIT License](LICENSE-MIT)
+- [Apache License, Version 2.0](LICENSE-APACHE)
+
+at your option.
