@@ -35,6 +35,7 @@ McnpInput (AST: ast.rs) + CardLineSpans (line number map: parse.rs)
 
 | File | Role | Key Public Types & Functions |
 | :--- | :--- | :--- |
+| [`src/lib.rs`](../src/lib.rs) | Library crate root. Exposes submodules and re-exports top-level parsing, validation, analysis, and template APIs. | Re-exports from `parse`, `validate`, `analysis`, and `templates` |
 | [`src/parse.rs`](../src/parse.rs) | Parsing orchestrator. Connects preprocessing with Block 1–3 parsers and provides both strict and lossy parsing. | `ParseError`, `CardLineSpans`, `LossyParseResult`, `parse_mcnp_input`, `parse_mcnp_input_lossy` |
 | [`src/ast.rs`](../src/ast.rs) | AST type definitions representing the full MCNP input and all Block 1–3 cards (with `Serialize` / `Deserialize`). | `McnpInput`, `Entry`, `Particle`, `CellCard`, `CellDefinition`, `GeometryExpr`, `CellParam`, `SurfaceCard`, `SurfaceKind`, `BoundaryCondition`, `SdefParam`, `SiCard`, `SpSbCard`, `DsCard`, `DoseCard`, `FmCard`, `FmeshCard`, `DataCard` |
 | [`src/preprocess.rs`](../src/preprocess.rs) | Line-oriented preprocessing. Splits into 3 blocks on blank lines, strips `c` comment lines and `$` inline comments, joins 5-space / `&` continuations, and detects extra blank lines or ignored cards after the 3rd blank line. | `LogicalCard`, `PreprocessedInput`, `is_comment_line`, `is_indented_continuation`, `strip_inline_comment`, `preprocess_mcnp` |
@@ -80,7 +81,7 @@ Takes a parsed `McnpInput` and `CardLineSpans`, runs 6 validation phases in sequ
 
 ## 5. Static Analysis, Diagnostics & LSP Support (`src/analysis/`)
 
-Provides the shared backend for the CLI (`--validate` / `--symbols` / `--inspect`) and the LSP server. [`src/analysis/mod.rs`](../src/analysis/mod.rs) re-exports symbols for crate-internal use.
+Provides the shared backend for the CLI (`--validate` / `--symbols` / `--inspect`) and the LSP server. [`src/analysis/mod.rs`](../src/analysis/mod.rs) re-exports all public symbols.
 
 | File | Role | Key Types & Functions |
 | :--- | :--- | :--- |
@@ -97,4 +98,4 @@ Provides the shared backend for the CLI (`--validate` / `--symbols` / `--inspect
 | File | Role | Key Public Types & Functions |
 | :--- | :--- | :--- |
 | [`src/lsp.rs`](../src/lsp.rs) | Language Server implementation using `tower-lsp`. Translates `analysis` and `templates` results into LSP Diagnostics, Hover, Go-to-Definition, Find References, Document Symbols, and Completion over stdio. | `run_lsp_stdio` |
-| [`src/main.rs`](../src/main.rs) | Crate root and CLI entry point for the single binary (`mcnp-input-parser`). Handles `--validate`, `--symbols`, `--inspect`, `--template`, `--summary`, `--json`, and `--lsp`. | `main` |
+| [`src/main.rs`](../src/main.rs) | CLI entry point for the `mcnp-input-parser` binary. Handles `--validate`, `--symbols`, `--inspect`, `--template`, `--summary`, `--json`, and `--lsp`. | `main` |

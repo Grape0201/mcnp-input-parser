@@ -6,6 +6,28 @@ This document lists all syntax errors and semantic validation errors/warnings de
 
 ## 1. Usage
 
+From Rust library consumers:
+
+```rust
+use mcnp_input_parser::{parse_mcnp_input_lossy, validate_mcnp_input, Severity};
+
+let res = parse_mcnp_input_lossy(mcnp_text);
+
+// 1. Card-level syntax errors (ParseError)
+for syntax_err in &res.errors {
+    eprintln!("[SYNTAX] {}", syntax_err);
+}
+
+// 2. AST-wide semantic & cross-reference diagnostics (ValidationError)
+let diagnostics = validate_mcnp_input(&res.input, &res.spans);
+for diag in &diagnostics {
+    match diag.severity {
+        Severity::Error => eprintln!("{}", diag),
+        Severity::Warning => println!("{}", diag),
+    }
+}
+```
+
 Run validation from the CLI with `--validate` (and `--json` for structured JSON output):
 
 ```bash

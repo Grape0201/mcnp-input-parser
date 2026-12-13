@@ -1,14 +1,24 @@
-pub(crate) mod cursor;
-pub(crate) mod diagnostics;
-pub(crate) mod inspect;
-pub(crate) mod symbols;
+pub mod cursor;
+pub mod diagnostics;
+pub mod inspect;
+pub mod symbols;
 
-pub(crate) use cursor::{
+pub use cursor::{
     detect_block_at_line, resolve_symbol_at_position, McnpBlockKind, ResolvedCursorTarget,
 };
-pub(crate) use diagnostics::{analyze_diagnostics, format_validation_report};
-pub(crate) use inspect::{format_inspect_report, inspect_target, inspect_target_entity};
-pub(crate) use symbols::{analyze_symbols, format_symbols_report};
+pub use diagnostics::{
+    analyze_diagnostics, format_validation_report, hint_for_validation_error, DiagnosticItem,
+    ValidationReport,
+};
+pub use inspect::{
+    format_inspect_report, inspect_target, inspect_target_entity, parse_inspect_target,
+    DefinitionLocation, InspectReport, InspectTarget, ReferenceLocation,
+};
+pub use symbols::{
+    analyze_symbols, build_symbols_report, format_symbols_report, CellSymbol, DistributionSymbol,
+    MaterialSymbol, NextAvailableIds, SurfaceSymbol, SymbolsReport, TallySymbol, TransformSymbol,
+    UniverseSymbol,
+};
 
 use crate::ast::GeometryExpr;
 use std::collections::BTreeSet;

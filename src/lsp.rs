@@ -737,7 +737,7 @@ impl LanguageServer for McnpLanguageServer {
 }
 
 /// Starts the MCNP Language Server over standard input/output (`stdio`).
-pub(crate) async fn run_lsp_stdio() {
+pub async fn run_lsp_stdio() {
     let stdin = tokio::io::stdin();
     let stdout = tokio::io::stdout();
     let (service, socket) = LspService::new(McnpLanguageServer::new);

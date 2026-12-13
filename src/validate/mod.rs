@@ -6,16 +6,16 @@ mod fmesh;
 mod sdef;
 mod structure;
 mod surface;
-pub(crate) mod types;
+pub mod types;
 
-pub(crate) use types::{ErrorCode, Severity, ValidationCategory, ValidationError};
+pub use types::{ErrorCode, Severity, ValidationCategory, ValidationError};
 
 use crate::ast::McnpInput;
 use crate::parse::CardLineSpans;
 use context::ValidationContext;
 
 /// Validates a parsed [`McnpInput`] AST and returns all detected errors and warnings.
-pub(crate) fn validate_mcnp_input(
+pub fn validate_mcnp_input(
     input: &McnpInput,
     spans: &CardLineSpans,
 ) -> Vec<ValidationError> {
